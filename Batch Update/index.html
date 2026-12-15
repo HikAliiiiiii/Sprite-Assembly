@@ -1,0 +1,663 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Batch Sprite Compiler</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { background:#f8f9fa; padding:12px 0; }
+    .card { border-radius:10px; box-shadow:0 4px 6px rgba(0,0,0,.08); margin-bottom:.75rem; border:none; }
+    .card-header { background:linear-gradient(135deg,#f8f9fa 0%,#e9ecef 100%); border-bottom:1px solid #dee2e6; font-weight:600; padding:.6rem .9rem; }
+    .card-body { padding:.75rem .9rem; }
+    .file-list,.log-box,.review-list { max-height:160px; overflow-y:auto; border:1px solid #dee2e6; border-radius:6px; background:#fff; padding:8px; }
+    .log-box { font-size:.8rem; white-space:pre-wrap; min-height:72px; max-height:120px; }
+    .file-item { display:flex; justify-content:space-between; gap:10px; padding:3px 0; border-bottom:1px solid #eee; font-size:.85rem; }
+    .file-item:last-child { border-bottom:none; }
+    .drop-zone { border:2px dashed #6c5ce7; border-radius:8px; padding:12px; text-align:center; background:#f8f9fa; cursor:pointer; }
+    .drop-zone.drag-over { background:#e8f4fd; border-color:#0d6efd; }
+    .group-list { max-height:calc(100vh - 260px); overflow-y:auto; min-height:120px; }
+    .group-item { padding:8px; border:2px solid #dee2e6; border-radius:8px; background:#fff; margin-bottom:6px; cursor:pointer; }
+    .group-item:hover { border-color:#6c5ce7; background:#f8f9ff; }
+    .group-item.active { border-color:#6c5ce7; background:#f0f5ff; box-shadow:0 2px 8px rgba(108,92,231,.15); }
+    .group-item .meta { font-size:.78rem; color:#6c757d; }
+    .preview-wrap { position:sticky; top:10px; }
+    .preview-container { min-height:320px; background:#f8f9fa; border:1px solid #dee2e6; border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative; }
+    .preview-container.checker { background:repeating-conic-gradient(#e9ecef 0% 25%, #fff 0% 50%) 50% / 24px 24px; }
+    .preview-image { max-width:100%; max-height:100%; object-fit:contain; transform-origin:center; cursor:grab; user-select:none; }
+    .preview-image.grabbing { cursor:grabbing; }
+    .status-pill { font-size:.72rem; }
+    .acc-thumb { width:40px; height:40px; object-fit:contain; background:#f8f9fa; border:1px solid #dee2e6; border-radius:4px; }
+    .small-note { font-size:.8rem; color:#6c757d; }
+    @media (min-width: 992px) {
+      html, body { height:100%; overflow:hidden; }
+      body { padding:8px 0; }
+      .container-fluid { height:calc(100vh - 16px); display:flex; flex-direction:column; overflow:hidden; }
+      .page-header { flex:0 0 auto; margin-bottom:.5rem !important; }
+      .page-header h1 { font-size:1.35rem; margin-bottom:0 !important; }
+      .page-header .text-muted { font-size:.82rem; }
+      .main-row { flex:1; min-height:0; overflow:hidden; }
+      .main-row > [class*="col-"] { height:100%; min-height:0; overflow:hidden; }
+      .left-col { overflow-y:auto; padding-right:4px; height:100%; }
+      .right-col { display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
+      .review-card { flex:0 0 auto; }
+      .review-list { max-height:110px; }
+      .preview-card { flex:1; min-height:0; display:flex; flex-direction:column; margin-bottom:0; }
+      .preview-card .card-body { flex:1; min-height:0; display:flex; flex-direction:column; padding:.6rem .9rem; }
+      .preview-grid { flex:1; min-height:0; }
+      .preview-grid > .col-md-4, .preview-grid > .col-md-8 { height:100%; min-height:0; }
+      .group-list { max-height:none; height:100%; min-height:0; }
+      .preview-wrap { position:static; height:100%; display:flex; flex-direction:column; min-height:0; }
+      .preview-container { flex:1; min-height:0; height:auto; }
+      .preview-image { max-height:100%; }
+      .file-list { max-height:110px; }
+      .drop-zone { padding:10px; }
+      .drop-zone .fa-2x { font-size:1.25em; margin-bottom:.25rem !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="container-fluid px-3 px-lg-4">
+  <div class="d-flex justify-content-between align-items-center mb-2 page-header">
+    <div>
+      <h1 class="h3 mb-1"><i class="fas fa-layer-group"></i> Batch Sprite Compiler</h1>
+      <div class="text-muted">Import Packed atlases, pick base/pose1 + 1-cool face, review accessories, preview, export PNGs.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="../Sprite Compiler/index.html" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left"></i> Sprite Compiler</a>
+      <a href="../index.html" class="btn btn-outline-secondary btn-sm"><i class="fas fa-scissors"></i> Splitter</a>
+    </div>
+  </div>
+
+  <div class="row main-row g-2">
+    <div class="col-lg-4 left-col">
+      <div class="card">
+        <div class="card-header"><i class="fas fa-file-import"></i> 1. Import Atlas Files (.json + .png)</div>
+        <div class="card-body">
+          <div class="drop-zone mb-2" id="atlas-drop">
+            <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
+            <div>Drop JSON/PNG files here</div>
+            <div class="small-note">Only names ending with <code>Packed</code> are used (excludes <code>wsPacked</code>/<code>sPacked</code>)</div>
+          </div>
+          <input type="file" id="atlas-input" class="d-none" multiple accept=".json,.png">
+          <div class="d-flex gap-2 mb-2">
+            <button class="btn btn-primary btn-sm flex-grow-1" id="atlas-browse"><i class="fas fa-plus-circle"></i> Add Files</button>
+            <button class="btn btn-outline-danger btn-sm" id="atlas-clear" disabled><i class="fas fa-trash"></i></button>
+          </div>
+          <div class="file-list" id="atlas-list"><div class="text-muted text-center py-3">No atlas files selected</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fas fa-gears"></i> 2. Build</span>
+          <button class="btn btn-success btn-sm" id="build-btn" disabled><i class="fas fa-play"></i> Scan & Build</button>
+        </div>
+        <div class="card-body">
+          <div class="small-note mb-2">Body grabs <code>base</code> + <code>pose1</code>. Face grabs <code>1-cool</code>. Accessories (<code>_acc_</code>) require review before compile. Missing face auto-uses embedded <code>Cool Face Packed/face_{characterID}_1-cool.png</code> from this folder.</div>
+          <div class="log-box" id="log"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8 right-col">
+      <div class="card review-card" id="review-card" style="display:none;">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fas fa-triangle-exclamation text-warning"></i> Accessories Review (required)</span>
+          <button class="btn btn-warning btn-sm" id="confirm-acc-btn"><i class="fas fa-check"></i> Confirm & Compile</button>
+        </div>
+        <div class="card-body">
+          <div class="small-note mb-2">Accessories found in face files. Uncheck any you don't want. Approved accessories are placed on top of the face. A separate no-accessories export is also created when accessories exist.</div>
+          <div class="review-list" id="review-list"></div>
+        </div>
+      </div>
+
+      <div class="card preview-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <div><i class="fas fa-images"></i> 3. Preview & Export</div>
+          <div class="d-flex gap-2 align-items-center flex-wrap">
+            <span class="badge text-bg-secondary" id="summary-badge">0 groups</span>
+            <button class="btn btn-outline-primary btn-sm" id="select-all-btn" disabled>Select All</button>
+            <button class="btn btn-outline-secondary btn-sm" id="select-none-btn" disabled>Select None</button>
+            <button class="btn btn-success btn-sm" id="export-btn" disabled><i class="fas fa-download"></i> Export Selected</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="row g-2 preview-grid">
+            <div class="col-md-4">
+              <div class="group-list" id="group-list"><div class="text-muted text-center py-4">No compiled groups yet.</div></div>
+            </div>
+            <div class="col-md-8">
+              <div class="preview-wrap">
+                <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                  <div class="fw-semibold small" id="preview-title">Preview</div>
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="show-acc-toggle" checked>
+                    <label class="form-check-label small" for="show-acc-toggle">Show accessories</label>
+                  </div>
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="checker-toggle" checked>
+                    <label class="form-check-label small" for="checker-toggle">Checker bg</label>
+                  </div>
+                  <div class="btn-group btn-group-sm ms-auto">
+                    <button class="btn btn-outline-secondary" id="zoom-out">-</button>
+                    <button class="btn btn-outline-secondary" id="zoom-reset">100%</button>
+                    <button class="btn btn-outline-secondary" id="zoom-in">+</button>
+                  </div>
+                </div>
+                <div class="preview-container checker" id="preview-container">
+                  <div class="text-muted text-center" id="preview-placeholder"><i class="fas fa-image fa-2x mb-2"></i><div>Select a compiled group to preview</div></div>
+                  <img id="preview-image" class="preview-image d-none" alt="preview">
+                </div>
+                <div class="mt-1 small text-muted" id="preview-meta"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const state = {
+  atlasFiles: [],
+  groups: [], // {key, charId, costumeId, bodyPair, facePair, bodySprites, faceSprites, accessories, approvedAccIds:Set, faceFallbackUrl, status, error, outputs:{main,noacc}, selected}
+  pendingAccessories: [], // {id, groupKey, name, dataURL, width, height, approved}
+  currentGroupKey: null,
+  zoom: 1, panX: 0, panY: 0, dragging:false, dragStartX:0, dragStartY:0
+};
+
+const atlasInput = document.getElementById('atlas-input');
+const atlasDrop = document.getElementById('atlas-drop');
+const atlasList = document.getElementById('atlas-list');
+const atlasBrowse = document.getElementById('atlas-browse');
+const atlasClear = document.getElementById('atlas-clear');
+const buildBtn = document.getElementById('build-btn');
+const logEl = document.getElementById('log');
+const reviewCard = document.getElementById('review-card');
+const reviewList = document.getElementById('review-list');
+const confirmAccBtn = document.getElementById('confirm-acc-btn');
+const groupList = document.getElementById('group-list');
+const summaryBadge = document.getElementById('summary-badge');
+const selectAllBtn = document.getElementById('select-all-btn');
+const selectNoneBtn = document.getElementById('select-none-btn');
+const exportBtn = document.getElementById('export-btn');
+const previewTitle = document.getElementById('preview-title');
+const previewImage = document.getElementById('preview-image');
+const previewPlaceholder = document.getElementById('preview-placeholder');
+const previewMeta = document.getElementById('preview-meta');
+const previewContainer = document.getElementById('preview-container');
+const showAccToggle = document.getElementById('show-acc-toggle');
+const checkerToggle = document.getElementById('checker-toggle');
+const zoomInBtn = document.getElementById('zoom-in');
+const zoomOutBtn = document.getElementById('zoom-out');
+const zoomResetBtn = document.getElementById('zoom-reset');
+
+function log(msg) { logEl.textContent += msg + '\n'; logEl.scrollTop = logEl.scrollHeight; }
+function clearLog() { logEl.textContent = ''; }
+function fmtSize(bytes){ if(bytes<1024) return bytes+' B'; if(bytes<1048576) return (bytes/1024).toFixed(1)+' KB'; return (bytes/1048576).toFixed(1)+' MB'; }
+function baseName(name){ return name.replace(/\.[^.]+$/, ''); }
+function ext(name){ const m=name.toLowerCase().match(/\.([a-z0-9]+)$/); return m?m[1]:''; }
+
+function isUsablePackedBase(bn) {
+  // must end with Packed, exclude wsPacked/sPacked
+  if (/wsPacked$/i.test(bn) || /sPacked$/i.test(bn)) return {ok:false, reason:'excluded wsPacked/sPacked'};
+  if (!/Packed$/i.test(bn)) return {ok:false, reason:'does not end with Packed'};
+  return {ok:true};
+}
+
+function parsePackedName(fileName) {
+  const bn = baseName(fileName);
+  const usable = isUsablePackedBase(bn);
+  if (!usable.ok) return {ok:false, reason:usable.reason, base:bn};
+  // (type)_(CharacterID)_(CostumeID)Packed
+  const m = bn.match(/^(body|face)_(\d+)_(\d+)Packed$/i);
+  if (!m) return {ok:false, reason:'name does not match (type)_(CharacterID)_(CostumeID)Packed', base:bn};
+  return {ok:true, base:bn, type:m[1].toLowerCase(), charId:String(parseInt(m[2],10)), costumeId:String(parseInt(m[3],10)), key:`${parseInt(m[2],10)}_${parseInt(m[3],10)}`};
+}
+
+function updateAtlasList() {
+  if (!state.atlasFiles.length) { atlasList.innerHTML = '<div class="text-muted text-center py-3">No atlas files selected</div>'; atlasClear.disabled = true; }
+  else {
+    atlasList.innerHTML = state.atlasFiles.map(f=>`<div class="file-item"><div class="text-truncate" title="${f.name}">${f.name}</div><div class="text-muted">${fmtSize(f.size)}</div></div>`).join('');
+    atlasClear.disabled = false;
+  }
+  buildBtn.disabled = state.atlasFiles.length === 0;
+}
+
+function addAtlasFiles(fileList) {
+  const files = Array.from(fileList || []);
+  for (const f of files) {
+    const e = ext(f.name);
+    if (!['json','png'].includes(e)) { log(`Skip (unsupported): ${f.name}`); continue; }
+    if (state.atlasFiles.some(x=>x.name===f.name && x.size===f.size && x.lastModified===f.lastModified)) continue;
+    state.atlasFiles.push(f);
+  }
+  updateAtlasList();
+}
+
+atlasBrowse.onclick = () => atlasInput.click();
+atlasInput.onchange = e => { addAtlasFiles(e.target.files); atlasInput.value=''; };
+atlasClear.onclick = () => { state.atlasFiles=[]; updateAtlasList(); };
+['dragenter','dragover'].forEach(ev=>atlasDrop.addEventListener(ev,e=>{e.preventDefault(); atlasDrop.classList.add('drag-over');}));
+['dragleave','drop'].forEach(ev=>atlasDrop.addEventListener(ev,e=>{e.preventDefault(); atlasDrop.classList.remove('drag-over');}));
+atlasDrop.addEventListener('drop', e=> addAtlasFiles(e.dataTransfer.files));
+atlasDrop.addEventListener('click', (e)=>{ if(e.target.closest('button')) return; atlasInput.click(); });
+
+function readFileAsText(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=e=>res(e.target.result); r.onerror=rej; r.readAsText(file); }); }
+function readFileAsDataURL(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=e=>res(e.target.result); r.onerror=rej; r.readAsDataURL(file); }); }
+function loadImage(src){ return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>res(img); img.onerror=()=>rej(new Error('Image load failed: '+src)); img.src=src; }); }
+function canvasToDataURL(canvas){ return canvas.toDataURL('image/png'); }
+function sanitizeDownloadName(name){ return name.replace(/[\\/:*?"<>|]+/g,'_'); }
+function downloadDataURL(dataURL, filename){ const a=document.createElement('a'); a.href=dataURL; a.download=sanitizeDownloadName(filename); document.body.appendChild(a); a.click(); a.remove(); }
+
+function getSpriteName(s){ return (s.SpriteName || s.name || '').toString(); }
+function norm(s){ return (s||'').toLowerCase(); }
+
+function extractSpritesFromAtlas(jsonData, image, sourceName) {
+  const atlasWidth = image.width, atlasHeight = image.height;
+  const atlasCanvas = document.createElement('canvas');
+  atlasCanvas.width = atlasWidth; atlasCanvas.height = atlasHeight;
+  const atlasCtx = atlasCanvas.getContext('2d');
+  atlasCtx.drawImage(image, 0, 0);
+  const sprites = jsonData.DataArray || [];
+  const out = [];
+  for (const spriteData of sprites) {
+    const spriteName = getSpriteName(spriteData) || `sprite_${out.length}`;
+    const position = spriteData.Position || {}; const size = spriteData.Size || {};
+    const offset = spriteData.Offset || {}; const originalSize = spriteData.OriginalSize || {};
+    const x = position.x || 0; const y = position.y || 0; const width = size.x || 0; const height = size.y || 0;
+    const yCorrected = atlasHeight - y - height;
+    if (!(width > 0 && height > 0)) { log(`Skip sprite (invalid size): ${spriteName}`); continue; }
+    const safeX = Math.max(0, Math.min(x, atlasWidth - 1));
+    const safeY = Math.max(0, Math.min(yCorrected, atlasHeight - 1));
+    const cropRight = Math.min(safeX + width, atlasWidth);
+    const cropBottom = Math.min(safeY + height, atlasHeight);
+    const actualWidth = cropRight - safeX;
+    const actualHeight = cropBottom - safeY;
+    const spriteCanvas = document.createElement('canvas');
+    spriteCanvas.width = actualWidth; spriteCanvas.height = actualHeight;
+    const spriteCtx = spriteCanvas.getContext('2d');
+    spriteCtx.drawImage(atlasCanvas, safeX, safeY, actualWidth, actualHeight, 0, 0, actualWidth, actualHeight);
+
+    let finalCanvas = spriteCanvas;
+    let pasteX = 0, pasteY = 0, origW = actualWidth, origH = actualHeight;
+    if (offset.x !== undefined && offset.y !== undefined && originalSize.x !== undefined && originalSize.y !== undefined) {
+      const offsetX = offset.x || 0; const offsetY = offset.y || 0;
+      origW = originalSize.x || width; origH = originalSize.y || height;
+      if (origW > actualWidth || origH > actualHeight) {
+        const padded = document.createElement('canvas'); padded.width = origW; padded.height = origH;
+        const pctx = padded.getContext('2d');
+        const calcPasteX = offsetX;
+        const calcPasteY = origH - offsetY - actualHeight;
+        const safePasteX = Math.max(0, Math.min(calcPasteX, origW - actualWidth));
+        const safePasteY = Math.max(0, Math.min(calcPasteY, origH - actualHeight));
+        pctx.drawImage(spriteCanvas, safePasteX, safePasteY);
+        finalCanvas = padded; pasteX = 0; pasteY = 0;
+      } else { origW = actualWidth; origH = actualHeight; }
+    }
+    out.push({ name:spriteName, source:sourceName, canvas:finalCanvas, dataURL:canvasToDataURL(finalCanvas), width:finalCanvas.width, height:finalCanvas.height, offsetX:0, offsetY:0 });
+  }
+  return out;
+}
+
+function findBodySprites(sprites, charId) {
+  // expected: body_{charId}_base and body_{charId}_pose1
+  const base = sprites.find(s => norm(s.name) === `body_${charId}_base`) || sprites.find(s => /(^|_)base$/i.test(s.name) && norm(s.name).includes(`body_${charId}_`));
+  const pose1 = sprites.find(s => norm(s.name) === `body_${charId}_pose1`) || sprites.find(s => /(^|_)pose1$/i.test(s.name) && norm(s.name).includes(`body_${charId}_`));
+  return { base, pose1 };
+}
+function isAccessoryName(name) { return /(^|_)acc(_|$)|_acc\d*/i.test(name); }
+function findFaceMainAndAccessories(sprites, charId) {
+  const accessories = sprites.filter(s => isAccessoryName(s.name));
+  const mains = sprites.filter(s => !isAccessoryName(s.name));
+  const isCool = (name) => /(^|_)1-cool($|[^a-z0-9])/i.test(name) || /1-cool/i.test(name);
+  const isBlink = (name) => /blink/i.test(name);
+  // prefer exact non-blink 1-cool
+  let main = mains.find(s => norm(s.name) === `face_${charId}_1-cool`)
+    || mains.find(s => isCool(s.name) && !isBlink(s.name))
+    || mains.find(s => norm(s.name) === `face_${charId}_1-cool-blink`)
+    || mains.find(s => isCool(s.name));
+  if (!main && mains.length === 1) main = mains[0];
+  return { main, accessories };
+}
+function parseFallbackFaceName(name) {
+  const bn = baseName(name);
+  // support face_{charId}_1-cool.png or face_{charId}_...1-cool
+  const m = bn.match(/^face_(\d+)_.*1-cool$/i) || bn.match(/^face_(\d+)_1-cool$/i);
+  if (m) return { charId:String(parseInt(m[1],10)), base:bn };
+  return null;
+}
+async function findFallbackFace(charId) {
+  // embedded folder lookup (same location as this HTML): Batch Update/Cool Face Packed/face_{characterID}_1-cool.png
+  const rel = EMBEDDED_COOL_FACE_BY_CHAR.get(String(charId)) || `${EMBEDDED_COOL_FACE_DIR}/face_${charId}_1-cool.png`;
+  try {
+    const img = await loadImage(rel);
+    const canvas = imageToCanvas(img);
+    return { name: baseName(rel.split('/').pop()), dataURL: canvasToDataURL(canvas), width: img.width, height: img.height, canvas, source: rel };
+  } catch (e) {
+    return null;
+  }
+}
+function imageToCanvas(img){ const c=document.createElement('canvas'); c.width=img.width; c.height=img.height; c.getContext('2d').drawImage(img,0,0); return c; }
+function makeLayer(sprite, label) {
+  return { label, name:sprite.name, canvas:sprite.canvas, width:sprite.width, height:sprite.height, x:0, y:0, dataURL:sprite.dataURL || canvasToDataURL(sprite.canvas) };
+}
+function composeLayers(layers) {
+  // layers are bottom->top, each positioned at x,y on a common canvas sized to max extents
+  let w=0,h=0;
+  layers.forEach(l=>{ w=Math.max(w, (l.x||0) + l.width); h=Math.max(h, (l.y||0) + l.height); });
+  w = Math.max(1,w); h=Math.max(1,h);
+  const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  layers.forEach(l=>{ ctx.drawImage(l.canvas, l.x||0, l.y||0); });
+  // crop to visible bounds (keeps alignment; output may be smaller than original atlas canvas)
+  const imgData = ctx.getImageData(0,0,w,h).data;
+  let minX=w, minY=h, maxX=-1, maxY=-1;
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const a = imgData[(y*w+x)*4+3];
+      if(a!==0){ if(x<minX)minX=x; if(y<minY)minY=y; if(x>maxX)maxX=x; if(y>maxY)maxY=y; }
+    }
+  }
+  if(maxX<minX || maxY<minY) return {canvas, width:w, height:h, dataURL:canvasToDataURL(canvas)};
+  const cw = maxX-minX+1, ch=maxY-minY+1;
+  const out=document.createElement('canvas'); out.width=cw; out.height=ch;
+  out.getContext('2d').drawImage(canvas, minX,minY,cw,ch,0,0,cw,ch);
+  return {canvas:out, width:cw, height:ch, dataURL:canvasToDataURL(out), cropOffset:{x:minX,y:minY}};
+}
+
+async function buildQueue() {
+  clearLog();
+  state.groups = [];
+  state.pendingAccessories = [];
+  state.currentGroupKey = null;
+  reviewCard.style.display = 'none';
+  renderGroups();
+  setPreview(null);
+
+  const parsed = [];
+  for (const f of state.atlasFiles) {
+    const info = parsePackedName(f.name);
+    const e = ext(f.name);
+    if (!info.ok) { log(`Skip (${info.reason}): ${f.name}`); continue; }
+    if (!['json','png'].includes(e)) { log(`Skip (unsupported): ${f.name}`); continue; }
+    parsed.push({file:f, ...info, ext:e});
+  }
+
+  const byKey = new Map();
+  for (const p of parsed) {
+    if (!byKey.has(p.key)) byKey.set(p.key, {key:p.key, charId:p.charId, costumeId:p.costumeId, body:{}, face:{}});
+    const g = byKey.get(p.key);
+    const slot = g[p.type];
+    if (!slot) { log(`Skip (unknown type): ${p.file.name}`); continue; }
+    slot[p.ext] = p.file;
+  }
+
+  const keys = Array.from(byKey.keys()).sort((a,b)=>{
+    const [ac,ao]=a.split('_').map(Number); const [bc,bo]=b.split('_').map(Number); return ac-bc || ao-bo;
+  });
+  if (!keys.length) { log('No valid Packed atlas groups found.'); return; }
+
+  for (const key of keys) {
+    const g = byKey.get(key);
+    const group = {
+      key, charId:g.charId, costumeId:g.costumeId,
+      bodyJson:g.body.json||null, bodyPng:g.body.png||null,
+      faceJson:g.face.json||null, facePng:g.face.png||null,
+      base:null, pose1:null, faceMain:null, accessories:[], approvedAccIds:new Set(),
+      faceFallback:null, status:'pending', error:'', outputs:null, selected:true, logs:[]
+    };
+
+    // validate pairs
+    if (!group.bodyJson || !group.bodyPng) {
+      group.status='error'; group.error='Missing body JSON/PNG pair'; group.selected=false;
+      state.groups.push(group); log(`[${key}] Error: missing body JSON/PNG pair`); continue;
+    }
+    if ((group.faceJson && !group.facePng) || (!group.faceJson && group.facePng)) {
+      log(`[${key}] Warning: incomplete face pair, will try fallback face`);
+      group.faceJson=null; group.facePng=null;
+    }
+
+    try {
+      // body
+      const bodyJson = JSON.parse(await readFileAsText(group.bodyJson));
+      const bodyImg = await loadImage(await readFileAsDataURL(group.bodyPng));
+      const bodySprites = extractSpritesFromAtlas(bodyJson, bodyImg, group.bodyJson.name);
+      const picked = findBodySprites(bodySprites, group.charId);
+      group.base = picked.base ? makeLayer(picked.base,'base') : null;
+      group.pose1 = picked.pose1 ? makeLayer(picked.pose1,'pose1') : null;
+      if (!group.base || !group.pose1) {
+        const missing = [!group.base?'base':null,!group.pose1?'pose1':null].filter(Boolean).join(', ');
+        group.status='error'; group.error=`Missing body sprite(s): ${missing}`;
+        group.selected=false;
+        log(`[${key}] Error: missing ${missing} (found: ${bodySprites.map(s=>s.name).join(', ') || 'none'})`);
+        state.groups.push(group); continue;
+      }
+      log(`[${key}] Body OK: ${group.base.name}, ${group.pose1.name}`);
+
+      // face
+      if (group.faceJson && group.facePng) {
+        const faceJson = JSON.parse(await readFileAsText(group.faceJson));
+        const faceImg = await loadImage(await readFileAsDataURL(group.facePng));
+        const faceSprites = extractSpritesFromAtlas(faceJson, faceImg, group.faceJson.name);
+        const fp = findFaceMainAndAccessories(faceSprites, group.charId);
+        if (fp.main) { group.faceMain = makeLayer(fp.main,'face'); log(`[${key}] Face OK: ${fp.main.name}`); }
+        else { log(`[${key}] Warning: no 1-cool face found in face atlas`); }
+        group.accessories = fp.accessories.map((s,idx)=>({
+          id:`${key}::${s.name}::${idx}`, groupKey:key, name:s.name, dataURL:s.dataURL, width:s.width, height:s.height, canvas:s.canvas, approved:false
+        }));
+        if (group.accessories.length) log(`[${key}] Accessories detected (review required): ${group.accessories.map(a=>a.name).join(', ')}`);
+      }
+
+      // fallback face if needed
+      if (!group.faceMain) {
+        const fb = await findFallbackFace(group.charId);
+        if (fb) { group.faceMain = makeLayer(fb,'face-fallback'); group.faceFallback = fb.source; log(`[${key}] Face fallback used: ${fb.source}`); }
+      }
+
+      if (!group.faceMain) {
+        group.status='error'; group.error='Missing face (no 1-cool in face file and no fallback found)';
+        group.selected=false; log(`[${key}] Error: missing face`);
+        state.groups.push(group); continue;
+      }
+
+      group.status = group.accessories.length ? 'needs_review' : 'ready';
+      state.groups.push(group);
+    } catch (err) {
+      console.error(err);
+      group.status='error'; group.error=err.message || String(err); group.selected=false;
+      state.groups.push(group); log(`[${key}] Error: ${group.error}`);
+    }
+  }
+
+  // collect accessories needing review
+  state.pendingAccessories = state.groups.filter(g=>g.accessories.length).flatMap(g=>g.accessories.map(a=>({ ...a })));
+  renderGroups();
+  if (state.pendingAccessories.length) {
+    showAccessoryReview();
+    log(`Review required: ${state.pendingAccessories.length} accessory sprite(s) found. Confirm to compile.`);
+  } else {
+    finalizeCompile();
+  }
+}
+
+function showAccessoryReview() {
+  reviewCard.style.display = 'block';
+  reviewList.innerHTML = state.pendingAccessories.map(a => `
+    <label class="d-flex align-items-center gap-2 py-1 border-bottom">
+      <input type="checkbox" class="form-check-input mt-0 acc-check" data-acc-id="${escapeHtml(a.id)}" ${a.approved?'checked':''}>
+      <img class="acc-thumb" src="${a.dataURL}" alt="">
+      <div class="flex-grow-1">
+        <div style="font-size:.9rem">${escapeHtml(a.name)}</div>
+        <div class="small-note">Group ${escapeHtml(a.groupKey)} | ${a.width}x${a.height} | will be placed on top of face</div>
+      </div>
+    </label>`).join('') + `<div class="small-note mt-2">Tip: leave all unchecked to compile/export without accessories.</div>`;
+  reviewList.querySelectorAll('.acc-check').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const id = cb.getAttribute('data-acc-id');
+      const item = state.pendingAccessories.find(x=>x.id===id);
+      if (item) item.approved = cb.checked;
+    });
+  });
+}
+
+function confirmAccessoriesAndCompile() {
+  // apply approvals back to groups
+  const byId = new Map(state.pendingAccessories.map(a=>[a.id,a.approved]));
+  for (const g of state.groups) {
+    if (g.accessories.length) {
+      g.approvedAccIds = new Set(g.accessories.filter(a => byId.has(a.id) ? byId.get(a.id) : a.approved).map(a=>a.id));
+      // keep objects in sync
+      g.accessories.forEach(a => { a.approved = g.approvedAccIds.has(a.id); });
+    }
+  }
+  reviewCard.style.display = 'none';
+  finalizeCompile();
+}
+
+function finalizeCompile() {
+  let ok = 0;
+  for (const g of state.groups) {
+    if (g.status === 'error') continue;
+    const approvedAcc = g.accessories.filter(a => g.approvedAccIds.has(a.id));
+    const baseLayers = [g.base, g.pose1, g.faceMain].filter(Boolean);
+    const withAccLayers = [...baseLayers, ...approvedAcc.map(a=>makeLayer(a, 'acc'))];
+    const main = composeLayers(withAccLayers);
+    const noacc = composeLayers(baseLayers);
+    const mainName = `${g.charId}_${g.costumeId}Packed.png`;
+    const noaccName = `${g.charId}_${g.costumeId}_noaccPacked.png`;
+    g.outputs = {
+      main: { name: mainName, dataURL: main.dataURL, width: main.width, height: main.height, hasAccessories: approvedAcc.length>0 },
+      noacc: { name: noaccName, dataURL: noacc.dataURL, width: noacc.width, height: noacc.height }
+    };
+    g.status = 'compiled';
+    g.selected = true;
+    ok++;
+    log(`[${g.key}] Compiled${approvedAcc.length?` (+${approvedAcc.length} accessory, noacc export will be included)`:''}`);
+  }
+  renderGroups();
+  if (ok) {
+    const first = state.groups.find(g=>g.status==='compiled');
+    if (first) selectGroup(first.key);
+    log(`Build complete. ${ok} group(s) ready.`);
+  } else {
+    log('Build finished with no compilable groups.');
+  }
+}
+
+function renderGroups() {
+  const compiled = state.groups.filter(g=>g.status==='compiled').length;
+  summaryBadge.textContent = `${state.groups.length} group(s), ${compiled} ready`;
+  selectAllBtn.disabled = compiled === 0;
+  selectNoneBtn.disabled = compiled === 0;
+  exportBtn.disabled = compiled === 0;
+
+  if (!state.groups.length) { groupList.innerHTML = '<div class="text-muted text-center py-4">No compiled groups yet.</div>'; return; }
+  groupList.innerHTML = state.groups.map(g => {
+    const badge = g.status==='compiled' ? '<span class="badge text-bg-success status-pill">ready</span>'
+      : g.status==='error' ? '<span class="badge text-bg-danger status-pill">error</span>'
+      : g.status==='needs_review' ? '<span class="badge text-bg-warning status-pill">review</span>'
+      : '<span class="badge text-bg-secondary status-pill">pending</span>';
+    const checked = g.selected ? 'checked' : '';
+    const disabled = g.status!=='compiled' ? 'disabled' : '';
+    const accInfo = g.accessories && g.accessories.length ? `${g.accessories.length} acc` : 'no acc';
+    const err = g.error ? `<div class="text-danger small mt-1">${escapeHtml(g.error)}</div>` : '';
+    return `<div class="group-item ${state.currentGroupKey===g.key?'active':''}" data-key="${escapeHtml(g.key)}">
+      <div class="d-flex align-items-start gap-2">
+        <input type="checkbox" class="form-check-input mt-1 group-check" data-key="${escapeHtml(g.key)}" ${checked} ${disabled}>
+        <div class="flex-grow-1">
+          <div class="d-flex justify-content-between gap-2"><strong>${escapeHtml(g.charId)}_${escapeHtml(g.costumeId)}</strong>${badge}</div>
+          <div class="meta">${accInfo}${g.faceFallback?' â€¢ fallback face':''}</div>
+          ${err}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  groupList.querySelectorAll('.group-item').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (e.target.classList.contains('group-check')) return;
+      selectGroup(el.getAttribute('data-key'));
+    });
+  });
+  groupList.querySelectorAll('.group-check').forEach(cb => {
+    cb.addEventListener('change', (e) => {
+      const g = state.groups.find(x=>x.key===cb.getAttribute('data-key'));
+      if (g) g.selected = cb.checked;
+      syncExportBtn();
+    });
+  });
+}
+
+function syncExportBtn(){ exportBtn.disabled = !state.groups.some(g=>g.status==='compiled' && g.selected); }
+function selectGroup(key) {
+  state.currentGroupKey = key;
+  renderGroups();
+  const g = state.groups.find(x=>x.key===key);
+  setPreview(g);
+}
+function setPreview(group) {
+  if (!group || !group.outputs) {
+    previewTitle.textContent = 'Preview';
+    previewImage.classList.add('d-none'); previewImage.src='';
+    previewPlaceholder.classList.remove('d-none');
+    previewMeta.textContent = '';
+    return;
+  }
+  const showAcc = showAccToggle.checked;
+  const useNoAcc = !showAcc && group.outputs.main.hasAccessories;
+  const out = useNoAcc ? group.outputs.noacc : group.outputs.main;
+  previewTitle.textContent = `Preview: ${group.charId}_${group.costumeId} ${useNoAcc ? '(no accessories)' : '(with accessories)'} `;
+  previewImage.src = out.dataURL;
+  previewImage.classList.remove('d-none');
+  previewPlaceholder.classList.add('d-none');
+  const accNames = group.accessories.filter(a=>group.approvedAccIds.has(a.id)).map(a=>a.name);
+  previewMeta.textContent = `Output: ${out.name} (${out.width}x${out.height}) | Layers: base, pose1, face${(showAcc && accNames.length)?', accessories: '+accNames.join(', '):''}${(!showAcc && accNames.length)?' | accessories hidden in preview':''}`;
+  resetZoom();
+}
+function currentPreviewGroup(){ return state.groups.find(g=>g.key===state.currentGroupKey); }
+
+function escapeHtml(s){ return (s||'').toString().replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function exportSelected() {
+  const targets = state.groups.filter(g=>g.status==='compiled' && g.selected);
+  if (!targets.length) { log('No selected compiled groups to export.'); return; }
+  let count = 0;
+  for (const g of targets) {
+    downloadDataURL(g.outputs.main.dataURL, g.outputs.main.name);
+    count++;
+    await sleep(180);
+    if (g.outputs.main.hasAccessories) {
+      downloadDataURL(g.outputs.noacc.dataURL, g.outputs.noacc.name);
+      count++;
+      await sleep(180);
+    }
+  }
+  log(`Exported ${count} PNG file(s) from ${targets.length} group(s). (If browser blocked multiple downloads, allow multiple downloads for this page.)`);
+}
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function updateZoomDisplay(){ zoomResetBtn.textContent = Math.round(state.zoom*100)+'%'; previewImage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`; }
+function resetZoom(){ state.zoom=1; state.panX=0; state.panY=0; updateZoomDisplay(); }
+
+buildBtn.addEventListener('click', async () => { buildBtn.disabled=true; buildBtn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Building...'; try { await buildQueue(); } finally { buildBtn.disabled = state.atlasFiles.length===0; buildBtn.innerHTML='<i class="fas fa-play"></i> Scan & Build'; } });
+confirmAccBtn.addEventListener('click', confirmAccessoriesAndCompile);
+selectAllBtn.addEventListener('click', ()=>{ state.groups.forEach(g=>{ if(g.status==='compiled') g.selected=true; }); renderGroups(); syncExportBtn(); });
+selectNoneBtn.addEventListener('click', ()=>{ state.groups.forEach(g=>{ if(g.status==='compiled') g.selected=false; }); renderGroups(); syncExportBtn(); });
+exportBtn.addEventListener('click', exportSelected);
+showAccToggle.addEventListener('change', ()=> setPreview(currentPreviewGroup()));
+checkerToggle.addEventListener('change', ()=> previewContainer.classList.toggle('checker', checkerToggle.checked));
+zoomInBtn.addEventListener('click', ()=>{ state.zoom=Math.min(5,state.zoom+0.1); updateZoomDisplay(); });
+zoomOutBtn.addEventListener('click', ()=>{ state.zoom=Math.max(0.2,state.zoom-0.1); updateZoomDisplay(); });
+zoomResetBtn.addEventListener('click', resetZoom);
+previewContainer.addEventListener('wheel', (e)=>{ if(previewImage.classList.contains('d-none')) return; e.preventDefault(); state.zoom=Math.max(0.2, Math.min(5, state.zoom + (e.deltaY>0?-0.1:0.1))); updateZoomDisplay(); }, {passive:false});
+previewImage.addEventListener('mousedown', (e)=>{ state.dragging=true; state.dragStartX=e.clientX-state.panX; state.dragStartY=e.clientY-state.panY; previewImage.classList.add('grabbing'); });
+window.addEventListener('mousemove', (e)=>{ if(!state.dragging) return; state.panX=e.clientX-state.dragStartX; state.panY=e.clientY-state.dragStartY; updateZoomDisplay(); });
+window.addEventListener('mouseup', ()=>{ state.dragging=false; previewImage.classList.remove('grabbing'); });
+
+updateAtlasList();
+log('Ready. Import body/face Packed JSON+PNG files, then click Scan & Build.');
+</script>
