@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -161,6 +161,17 @@
 </div>
 
 <script>
+const EMBEDDED_COOL_FACE_DIR = 'Cool Face Packed';
+const EMBEDDED_COOL_FACE_BY_CHAR = (() => {
+  const files = ["face_10_1-cool.png","face_11_1-cool.png","face_12_1-cool.png","face_13_1-cool.png","face_14_1-cool.png","face_15_1-cool.png","face_16_1-cool.png","face_17_1-cool.png","face_18_1-cool.png","face_19_1-cool.png","face_1_1-cool.png","face_20_1-cool.png","face_21_1-cool.png","face_22_1-cool.png","face_23_1-cool.png","face_24_1-cool.png","face_25_1-cool.png","face_26_1-cool.png","face_27_1-cool.png","face_28_1-cool.png","face_2_1-cool.png","face_3_1-cool.png","face_4_1-cool.png","face_5_1-cool.png","face_6_1-cool.png","face_7_1-cool.png","face_8_1-cool.png","face_9_1-cool.png"];
+  const map = new Map();
+  for (const name of files) {
+    const m = name.match(/^face_(\d+)_1-cool\.png$/i);
+    if (m) map.set(String(parseInt(m[1], 10)), `${EMBEDDED_COOL_FACE_DIR}/${name}`);
+  }
+  return map;
+})();
+
 const state = {
   atlasFiles: [],
   groups: [], // {key, charId, costumeId, bodyPair, facePair, bodySprites, faceSprites, accessories, approvedAccIds:Set, faceFallbackUrl, status, error, outputs:{main,noacc}, selected}
